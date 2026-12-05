@@ -8,7 +8,7 @@ create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid, bucket_id text, name text); alter table storage.objects enable row level security;
 create role anon nologin; create role authenticated nologin;`);
-await db.exec(fs.readFileSync('supabase/migrations/20261110_vivaham_v2.sql', 'utf8'));
+await db.exec(fs.readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync('supabase/migrations/' + f, 'utf8')).join('\n'));
 const cols = {}; for (const r of (await db.query(`select table_name t, column_name c from information_schema.columns where table_schema='vivaham'`)).rows) (cols[r.t] ||= new Set()).add(r.c);
 const fns = {}; for (const r of (await db.query(`select p.proname n, pg_get_function_identity_arguments(p.oid) a from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='vivaham'`)).rows) fns[r.n] = r.a.split(',').map((x) => x.trim().split(' ')[0]).filter(Boolean);
 const files = []; (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') && files.push(p); } })('src');

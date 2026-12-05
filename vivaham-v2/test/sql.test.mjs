@@ -14,7 +14,7 @@ grant usage on schema auth, storage to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 `;
 await db.exec(stub);
-const sql = fs.readFileSync(new URL('../supabase/migrations/20261110_vivaham_v2.sql', import.meta.url), 'utf8');
+const sql = fs.readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8')).join('\n');
 await db.exec(sql);
 await db.exec(sql); // idempotent
 
@@ -134,6 +134,24 @@ ok((await db.query(`select count(*)::int c from vivaham.meals`)).rows[0].c === 0
 // wedding delete
 ok((await as(A, `delete from vivaham.weddings where id=$1`, [w])).r.affectedRows === 1, 'admin deletes wedding');
 ok((await db.query(`select count(*)::int c from vivaham.members`)).rows[0].c === 0, 'members cascaded');
+
+// account deletion
+const D1 = await mk('Del1'), D2 = await mk('Del2');
+const wDel = (await as(D1, `select vivaham.create_wedding('Delete test', null) as id`)).r.rows[0].id;
+const invDel = (await as(D1, `select * from vivaham.get_invite($1,'family')`, [wDel])).r.rows[0];
+await as(D2, `select vivaham.accept_invite($1)`, [invDel.code]);
+ok((await as(null, `select vivaham.delete_my_account()`)).e, 'anon cannot delete accounts');
+const blocked = await as(D1, `select vivaham.delete_my_account()`);
+ok(blocked.e && /only admin/.test(blocked.e), 'sole admin with others must hand over first');
+ok((await db.query(`select 1 from auth.users where id=$1`, [D1])).rows.length === 1, 'blocked delete keeps the login');
+ok((await as(D2, `select vivaham.delete_my_account()`)).r, 'family member deletes own account');
+ok((await db.query(`select 1 from auth.users where id=$1`, [D2])).rows.length === 0, 'login gone');
+ok((await db.query(`select 1 from vivaham.profiles where user_id=$1`, [D2])).rows.length === 0, 'profile gone');
+ok((await db.query(`select 1 from vivaham.members where wedding_id=$1 and name='Del2'`, [wDel])).rows.length === 0, 'name removed from wedding');
+ok((await db.query(`select 1 from vivaham.weddings where id=$1`, [wDel])).rows.length === 1, 'wedding stays for the others');
+ok((await as(D1, `select vivaham.delete_my_account()`)).r, 'last person deletes own account');
+ok((await db.query(`select 1 from vivaham.weddings where id=$1`, [wDel])).rows.length === 0, 'empty wedding is deleted with its last user');
+ok((await db.query(`select 1 from auth.users where id=$1`, [D1])).rows.length === 0, 'last login gone');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

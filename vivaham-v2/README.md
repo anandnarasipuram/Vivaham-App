@@ -40,6 +40,9 @@ V2 runs at its own address while V1 keeps running. Cloudflare now builds these a
 
 **Switching the main address to V2 later:** in the existing `vivaham-app` Cloudflare project change Root directory to `vivaham-v2` and Build command to `npm run build`, add the two `VITE_...` variables, and rebuild. Old V1 links like `/join/CODE` open V2's Join screen (V1 codes themselves do not work in V2; send new invites). To go back, set Root directory to `vivaham` and Build command to `npm run build:web` again.
 
+## App Store and Google Play
+See `STORES.md` (Capacitor wrapper, `npm run build:app`, store steps and listing text).
+
 ## Tests
 `npm test` runs three checks: the SQL rules (roles, prices, invites, last-admin), a frontend-vs-backend parity check
 (every table, column and function the app uses exists), and the real screens in a simulated browser against the real database rules.

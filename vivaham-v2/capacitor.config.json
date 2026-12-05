@@ -1,0 +1,11 @@
+{
+  "appId": "com.anandnarasipuram.vivaham",
+  "appName": "Vivaham",
+  "webDir": "dist",
+  "backgroundColor": "#FFFDF7",
+  "ios": { "contentInset": "always" },
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#A3122A", "showSpinner": false }
+  }
+}

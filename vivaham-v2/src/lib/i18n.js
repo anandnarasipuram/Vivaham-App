@@ -11,6 +11,9 @@ const te = {
   'Total budget': 'మొత్తం బడ్జెట్', 'Coming': 'వస్తున్నారు', 'Not coming': 'రావడం లేదు', 'Pending': 'పెండింగ్',
   'days to go': 'రోజులు మిగిలి ఉన్నాయి', 'Bride side': 'వధువు వైపు', 'Groom side': 'వరుడు వైపు',
   'Family': 'కుటుంబం', 'Helper': 'సహాయకులు', 'Admin': 'అడ్మిన్', 'Invite code': 'ఆహ్వాన కోడ్',
+  'Privacy policy': 'గోప్యతా విధానం', 'Delete my account': 'నా ఖాతాను తొలగించు', 'Share': 'షేర్',
+  'This permanently deletes your login and your name from every wedding. It cannot be undone.': 'ఇది మీ లాగిన్‌ను మరియు అన్ని పెళ్లిళ్ల నుండి మీ పేరును శాశ్వతంగా తొలగిస్తుంది. దీన్ని తిరిగి పొందలేరు.',
+  'Your account was deleted.': 'మీ ఖాతా తొలగించబడింది.',
   'Join a wedding': 'పెళ్లిలో చేరండి', 'Create wedding': 'పెళ్లి సృష్టించండి', 'Open': 'తెరవండి', 'Done': 'అయింది',
 };
 let lang = localStorage.getItem('lang') || 'en';

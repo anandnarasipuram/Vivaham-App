@@ -113,4 +113,14 @@ await nav('#/shopping'); ok(!/₹/.test(text()), 'helper sees no prices'); ok($$
 await nav('#/profile'); ok(!/Invite code/.test(text()), 'helper has no invite section'); noErr('helper profile');
 for (const r of ['events', 'stays', 'guests', 'food', 'transport', 'vendors', 'materials']) { await nav('#/' + r); noErr('helper ' + r); }
 
+// account deletion from the profile screen (helper, who is not the last admin)
+await nav('#/profile');
+const helperId = state.uid;
+ok(!!$$('button').find((b) => b.textContent === 'Delete my account'), 'profile has a delete-account button');
+await click($$('button').find((b) => b.textContent === 'Delete my account'), 300);
+await click($$('.sheet .btn.danger').find((b) => /Delete my account/.test(b.textContent)), 900);
+noErr('delete account');
+ok((await sql(`select 1 from auth.users where id=$1`, [helperId])).length === 0, 'account removed from auth');
+ok(location.hash === '#/login', 'sent to login after deleting');
+
 console.log = console.log; ce(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

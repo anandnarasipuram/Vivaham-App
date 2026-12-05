@@ -12,7 +12,7 @@ create table storage.buckets (id text primary key, name text, public boolean, fi
 create table storage.objects (id uuid, bucket_id text, name text); alter table storage.objects enable row level security;
 create role anon nologin; create role authenticated nologin;
 grant usage on schema auth, storage to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;`);
-await db.exec(fs.readFileSync(F('supabase/migrations/20261110_vivaham_v2.sql'), 'utf8'));
+await db.exec(fs.readdirSync(F('supabase/migrations')).filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync(F('supabase/migrations/' + f), 'utf8')).join('\n'));
 
 export const state = { uid: null, log: [] };
 let chain = Promise.resolve();

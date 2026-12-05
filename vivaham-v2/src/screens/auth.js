@@ -3,6 +3,7 @@ import { S } from '../lib/store.js';
 import { h, toast, fail } from '../lib/ui.js';
 import { t, setLang, getLang } from '../lib/i18n.js';
 import { plain, go, afterAuthRedirect, reloadAll, endRecovery } from '../main.js';
+import { appOrigin, privacyUrl, openExternal } from '../lib/platform.js';
 
 const langBar = () => h('div', { class: 'row', style: 'justify-content:flex-end;margin-bottom:10px' },
   ...[['en', 'English'], ['te', 'తెలుగు']].map(([l, n]) => h('button', { class: 'chip' + (getLang() === l ? ' on' : ''), onclick: () => { setLang(l); go(); } }, n)));
@@ -30,14 +31,15 @@ export const screens = {
       h('button', { class: 'btn', type: 'submit' }, t('Log in')));
     plain(langBar(), h('h1', null, 'Vivaham'), h('p', { class: 'mute' }, t('Plan the whole wedding together.')), f,
       h('div', { class: 'row between', style: 'margin-top:12px' }, link(t('Forgot password?'), '#/forgot'), link(t('Create account'), '#/signup')),
-      link(t('I have an invite code'), '#/join'));
+      link(t('I have an invite code'), '#/join'),
+      h('a', { class: 'link', style: 'display:block;margin-top:18px;text-align:center', href: privacyUrl(), target: '_blank', rel: 'noopener' }, t('Privacy policy')));
   },
   signup() {
     const f = h('form', { onsubmit: async (e) => {
       e.preventDefault();
       try {
         if (f.password.value.length < 6) throw new Error('Password needs at least 6 characters.');
-        const { data, error } = await sb.auth.signUp({ email: val(f, 'email'), password: f.password.value, options: { data: { name: val(f, 'name') }, emailRedirectTo: location.origin } });
+        const { data, error } = await sb.auth.signUp({ email: val(f, 'email'), password: f.password.value, options: { data: { name: val(f, 'name') }, emailRedirectTo: appOrigin() } });
         if (error) throw new Error(error.message);
         if (!data.session) { toast('Check your email and tap the link to confirm, then log in.'); location.hash = '#/login'; return; }
         S.user = data.user; await afterLogin();
@@ -53,7 +55,7 @@ export const screens = {
     const f = h('form', { onsubmit: async (e) => {
       e.preventDefault();
       try {
-        const { error } = await sb.auth.resetPasswordForEmail(val(f, 'email'), { redirectTo: location.origin + '/' });
+        const { error } = await sb.auth.resetPasswordForEmail(val(f, 'email'), { redirectTo: appOrigin() + '/' });
         if (error) throw new Error(error.message);
         toast('If that email has an account, a reset link is on its way.');
       } catch (er) { fail(er); }

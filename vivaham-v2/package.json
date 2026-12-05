@@ -10,12 +10,28 @@
     "test:sql": "node test/sql.test.mjs",
     "test:parity": "node test/parity.test.mjs",
     "test:ui": "node --import ./test/ui/register.mjs test/ui/ui.test.mjs",
-    "test": "npm run test:sql && npm run test:parity && npm run test:ui"
+    "test": "npm run test:sql && npm run test:parity && npm run test:ui",
+    "build:app": "vite build && cap sync",
+    "app:ios": "npm run build:app && cap open ios",
+    "app:android": "npm run build:app && cap open android",
+    "assets": "capacitor-assets generate --ios --android --iconBackgroundColor '#A3122A' --splashBackgroundColor '#A3122A'"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/app-launcher": "^8.0.1",
+    "@capacitor/clipboard": "^8.0.1",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
     "@supabase/supabase-js": "^2.45.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@electric-sql/pglite": "^0.2.0",
     "jsdom": "^31.0.0",
     "vite": "^5.4.0"

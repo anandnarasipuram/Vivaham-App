@@ -5,6 +5,7 @@ import { h, clear, fail, toast } from './lib/ui.js';
 import { t, setLang, getLang } from './lib/i18n.js';
 import { loadWeddings, loadContext } from './lib/api.js';
 import * as auth from './screens/auth.js';
+import { initNative, isNative } from './lib/platform.js';
 
 const app = document.getElementById('app');
 const routes = {};
@@ -110,10 +111,29 @@ async function bootRecovery() {
 const oldJoin = location.pathname.match(/^\/join\/([A-Za-z0-9-]+)\/?$/);
 if (oldJoin) history.replaceState(null, '', '/#/join?code=' + encodeURIComponent(oldJoin[1]));
 
+// a link opened the store app (invite, password reset): turn it into a route
+async function openLink(url) {
+  try {
+    const u = new URL(url);
+    const hash = u.protocol.startsWith('http') ? u.hash : '#/' + (u.host + u.pathname).replace(/\/+$/, '') + u.search;
+    if (!hash || hash === '#') return;
+    history.replaceState(null, '', location.pathname + hash);
+    if (configured) await bootRecovery();
+    go();
+  } catch (e) { console.error(e); }
+}
+// phone back button (Android): close a sheet first, then go back, then leave the app
+function onBack(canGoBack, exit) {
+  const ov = document.querySelector('.ov');
+  if (ov) { ov.remove(); return; }
+  if (canGoBack && !['', '#/home', '#/login', '#/onboard'].includes(location.hash)) history.back(); else exit();
+}
+
 import('./screens/index.js').then(async () => {
   document.documentElement.lang = getLang();
+  await initNative({ onUrl: openLink, onBack });
   if (configured) await bootRecovery();
   window.addEventListener('hashchange', go);
   go();
-  if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative()) navigator.serviceWorker.register('/sw.js').catch(() => {});
 });

@@ -6,7 +6,7 @@ h1,h2,h3,.serif{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0}
 button{font:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
 .hdr{background:var(--maroon);color:#fff;padding:14px 16px 16px;position:sticky;top:0;z-index:5;background-image:radial-gradient(var(--gold) 1.2px,transparent 1.4px);background-size:14px 14px;background-position:0 0;background-blend-mode:normal}
-.hdr .in{background:var(--maroon);margin:-14px -16px -16px;padding:14px 16px 16px;display:flex;align-items:center;gap:10px;background-image:linear-gradient(var(--maroon),var(--maroon))}
+.hdr .in{background:var(--maroon);margin:-14px -16px -16px;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;display:flex;align-items:center;gap:10px;background-image:linear-gradient(var(--maroon),var(--maroon))}
 .hdr h1{font-size:22px;flex:1;line-height:1.15}
 .hdr .sub{font-size:12px;opacity:.85;font-family:Manrope}
 .back,.hbtn{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:12px;min-width:40px;height:40px;font-size:18px}
