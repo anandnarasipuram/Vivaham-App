@@ -4,6 +4,7 @@ import { h, openForm, fail, toast } from '../lib/ui.js';
 import { t } from '../lib/i18n.js';
 import { page } from '../main.js';
 import { priceField } from '../lib/ui.js';
+import { CAT_ART } from '../lib/art.js';
 import { priceMap, priceValues, applyPrice, priceTag, eventOpts, memberOpts, nul } from '../lib/api.js';
 
 const BASE = ['Clothes', 'Shoes', 'Jewellery', 'Accessories'];
@@ -45,7 +46,14 @@ export async function render(_p, refresh) {
     });
   };
   const chip = (label, on, fn) => h('button', { class: 'chip' + (on ? ' on' : ''), onclick: fn }, label);
-  page({ title: t('Shopping'), back: '#/home', fab: canEdit() && { label: t('Add item'), onclick: () => form(null) } },
+  const bought = items.filter((i) => i.bought).length, pct = items.length ? Math.round((bought / items.length) * 100) : 0;
+  const peopleSet = new Set(ip.map((x) => x.member_id));
+  const catTile = (c) => { const rows = items.filter((i) => i.category === c); const art = CAT_ART[c.toLowerCase()];
+    return h('div', { class: 'c tint' + (['Clothes', 'Shoes', 'Jewellery', 'Accessories'].indexOf(c) % 4 === 0 ? '2' : ['Clothes', 'Shoes', 'Jewellery', 'Accessories'].indexOf(c) === 1 ? '1' : ['Clothes', 'Shoes', 'Jewellery', 'Accessories'].indexOf(c) === 2 ? '4' : '0'), onclick: () => { fCat = fCat === c ? '' : c; refresh(); } },
+      art ? h('span', { html: art }) : null, c, h('small', null, `${rows.filter((i) => i.bought).length} ${t('of')} ${rows.length}`)); };
+  page({ title: t('Shopping'), sub: `${items.length} ${t('items for')} ${peopleSet.size} ${peopleSet.size === 1 ? t('person') : t('people')}`, back: '#/home', fab: canEdit() && { label: t('Add item'), onclick: () => form(null) },
+    float: h('div', { class: 'card big-card', style: 'margin:0' }, h('div', { class: 'row between', style: 'font-weight:800;margin-bottom:8px' }, h('span', null, `${bought} ${t('of')} ${items.length} ${t('bought')}`), h('span', { class: 'mute' }, pct + '%')),
+      h('div', { class: 'bar', style: 'margin-bottom:14px' }, h('i', { style: `width:${pct}%` })), h('div', { class: 'catgrid' }, ...BASE.map(catTile))) },
     h('div', { class: 'chips', style: 'margin-bottom:8px' }, chip(t('All'), !fCat, () => { fCat = ''; refresh(); }), ...allCats.map((c) => chip(c, fCat === c, () => { fCat = c; refresh(); }))),
     h('div', { class: 'chips', style: 'margin-bottom:14px' }, chip(t('All events'), fEv === null, () => { fEv = null; refresh(); }), chip(t('General'), fEv === '', () => { fEv = ''; refresh(); }), ...S.events.map((e) => chip(e.type, fEv === e.id, () => { fEv = e.id; refresh(); }))),
     h('div', { class: 'mute', style: 'margin-bottom:10px' }, `${items.filter((i) => i.bought).length}/${items.length} ${t('bought')}`),

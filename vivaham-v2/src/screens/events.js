@@ -3,7 +3,8 @@ import { S, canEdit, wid } from '../lib/store.js';
 import { h, openForm, fail, toast, confirmBox } from '../lib/ui.js';
 import { t } from '../lib/i18n.js';
 import { page } from '../main.js';
-import { fmtDate, fmtTime, hhmm, mapsUrl, money } from '../lib/format.js';
+import { fmtDate, fmtTime, hhmm, mapsUrl, telUrl } from '../lib/format.js';
+import { ICON, ev, tint } from '../lib/art.js';
 import { uploadFile, signed, removeFiles, pickImages, nul } from '../lib/api.js';
 
 const SUGGEST = ['Mehandi', 'Haldi', 'Sangeet', 'Pelli', 'Reception', 'Vratham', 'Nalugu'];
@@ -39,39 +40,59 @@ export function eventForm(ev, done) {
   });
 }
 
-export async function render({ id }, refresh) {
-  return id ? detail(id, refresh) : list(refresh);
+export async function render({ id, q }, refresh) {
+  return id ? detail(id, refresh) : list(refresh, q);
 }
 
-function list(refresh) {
-  page({ title: t('Events'), back: '#/home', fab: canEdit() && { label: t('Add event'), onclick: () => eventForm(null, refresh) } },
-    S.events.length ? S.events.map((e) => h('a', { class: 'card tap', href: '#/events/' + e.id, style: 'display:block;text-decoration:none;color:inherit' },
-      h('div', { class: 'row between' }, h('b', { class: 'serif', style: 'font-size:19px' }, e.type), h('span', { class: 'mute' }, fmtDate(e.event_date))),
-      h('div', { class: 'mute' }, [fmtTime(e.start_time), e.venue_name, e.guests ? e.guests + ' ' + t('guests') : ''].filter(Boolean).join(' · ')))) : h('div', { class: 'empty' }, t('No events yet. Add Mehandi, Haldi, Pelli...')));
+const when = (e) => [e.event_date && new Date(e.event_date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), e.start_time && fmtTime(e.start_time)].filter(Boolean).join(' · ').toUpperCase();
+
+async function list(refresh, q = {}) {
+  const [ve, ph] = await Promise.all([must(sb.from('vendor_events').select('event_id').eq('wedding_id', wid())), must(sb.from('event_photos').select('event_id').eq('wedding_id', wid()))]);
+  const n = (rows, id) => rows.filter((x) => x.event_id === id).length;
+  const guests = S.events.reduce((a, e) => a + (e.guests || 0), 0);
+  const first = S.events.find((e) => e.event_date);
+  page({ title: t('Events'), back: '#/home', sub: `${S.events.length} ${t('planned')} · ${guests} ${t('guests')}` },
+    S.events.length ? h('div', { class: 'secrow', style: 'margin-top:4px' }, h('h2', { style: 'font-size:22px' }, t('Coming up')), first && h('span', { class: 'mute', style: 'font-weight:800' }, new Date(first.event_date + 'T00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))) : null,
+    ...S.events.map((e, i) => h('a', { class: 'evcard', href: '#/events/' + e.id },
+      h('div', { class: 'pic ' + tint(e.type, i), html: ev(e.type) }),
+      h('div', { class: 'grow' }, h('div', { class: 'when' }, when(e)), h('h3', null, e.type),
+        h('div', { class: 'mute' }, e.guests ? `${e.guests} ${t('guests expected')}` : e.venue_name || ''),
+        h('div', { class: 'pillrow' }, n(ve, e.id) ? h('span', { class: 'pill' }, `${n(ve, e.id)} ${n(ve, e.id) === 1 ? t('vendor') : t('vendors')}`) : null, e.dress_code ? h('span', { class: 'pill rose' }, t('Dress code')) : null, n(ph, e.id) ? h('span', { class: 'pill leaf' }, `${n(ph, e.id)} ${t('photos')}`) : null)),
+      h('span', { class: 'mute', html: ICON.chev }))),
+    canEdit() && h('button', { class: 'dashadd', onclick: () => eventForm(null, refresh) }, h('i', null, '+'), h('span', null, t('Add an event'), h('small', null, 'Sangeet, Pelli, Reception…'))),
+    !S.events.length ? h('div', { class: 'empty' }, t('No events yet. Add Mehandi, Haldi, Pelli...')) : null);
+  if (q.new && canEdit()) { history.replaceState(null, '', '#/events'); eventForm(null, refresh); }
 }
 
 async function detail(id, refresh) {
   const e = S.events.find((x) => x.id === id);
   if (!e) { location.hash = '#/events'; return; }
-  const [photos, tasks, mats, shop, meals, ge] = await Promise.all([
+  const [photos, tasks, mats, shop, meals, ge, vend] = await Promise.all([
     must(sb.from('event_photos').select('*').eq('event_id', id).order('created_at')),
     must(sb.from('tasks').select('title,done').eq('event_id', id)),
     must(sb.from('materials').select('name,done').eq('event_id', id)),
     must(sb.from('shopping_items').select('name,bought').eq('event_id', id)),
     must(sb.from('meals').select('meal,meal_time,guests').eq('event_id', id).order('meal_time')),
     must(sb.from('guest_events').select('rsvp,guests(people)').eq('event_id', id)),
+    must(sb.from('vendor_events').select('vendors(id,name,services,contact_name,phone)').eq('event_id', id)),
   ]);
   const urls = await signed(photos.map((p) => p.path));
   const sum = (r) => ge.filter((x) => x.rsvp === r).reduce((a, x) => a + (x.guests?.people || 1), 0);
   const kv = (k, val) => val ? h('div', { class: 'kv' }, h('span', { class: 'mute' }, t(k)), h('b', null, val)) : null;
   const map = e.address ? mapsUrl(e.address) : '';
-  page({ title: e.type, sub: fmtDate(e.event_date), back: '#/events', right: canEdit() && h('button', { class: 'hbtn', onclick: () => eventForm(e, refresh) }, t('Edit')) },
-    h('div', { class: 'card' }, kv('Time', fmtTime(e.start_time)), kv('Venue', e.venue_name), kv('Address', e.address && !/^https?:/.test(e.address) ? e.address : ''), kv('Guests', e.guests || ''),
-      kv('Dress code', e.dress_code ? e.dress_note || t('Yes') : ''),
+  const vendors = vend.map((x) => x.vendors).filter(Boolean);
+  const step = (n, title, sub) => h('div', { class: 'step' }, h('i', null, n), h('div', null, h('h3', null, t(title)), sub && h('div', { class: 'mute' }, sub)));
+  page({ title: e.type, back: '#/events', medal: h('div', { class: 'medal ev', html: ev(e.type) }), right: canEdit() && h('button', { class: 'hbtn', 'aria-label': t('Edit'), onclick: () => eventForm(e, refresh), html: ICON.edit }) },
+    h('div', { class: 'card big-card', style: 'margin-top:-34px;position:relative' }, step(1, 'When & where'),
+      kv('Date', fmtDate(e.event_date)), kv('Start time', fmtTime(e.start_time)), kv('Venue', e.venue_name), kv('Address', e.address && !/^https?:/.test(e.address) ? e.address : ''),
       map && h('a', { class: 'btn sm gold', href: map, target: '_blank', rel: 'noopener', style: 'display:inline-block;margin-top:10px;text-decoration:none' }, '📍 ' + t('Open map'))),
-    h('div', { class: 'card' }, h('div', { class: 'sec', style: 'margin-top:0' }, t('Guests')),
-      h('div', { class: 'row' }, h('span', { class: 'badge b-coming' }, t('Coming') + ' ' + sum('coming')), h('span', { class: 'badge b-pending' }, t('Pending') + ' ' + sum('pending')), h('span', { class: 'badge b-not_coming' }, t('Not coming') + ' ' + sum('not_coming')))),
-    meals.length ? h('div', { class: 'card' }, h('div', { class: 'sec', style: 'margin-top:0' }, t('Food')), ...meals.map((m) => h('div', { class: 'kv' }, h('span', null, m.meal), h('b', null, [fmtTime(m.meal_time), m.guests ? m.guests + ' ' + t('guests') : ''].filter(Boolean).join(' · '))))) : null,
+    h('div', { class: 'card' }, step(2, 'Guests & dress code'), kv('Expected guests', e.guests || ''), kv('Dress code?', e.dress_code ? t('Yes') : t('No')), kv('Dress code details', e.dress_code ? e.dress_note : ''),
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { class: 'pill leaf' }, t('Coming') + ' ' + sum('coming')), h('span', { class: 'pill' }, t('Pending') + ' ' + sum('pending')), h('span', { class: 'pill rose' }, t('Not coming') + ' ' + sum('not_coming')))),
+    h('div', { class: 'card' }, step(3, 'Vendors', `${vendors.length} ${t('vendors')}`),
+      ...(vendors.length ? vendors.map((v) => h('div', { class: 'row', style: 'padding:8px 0' }, h('span', { class: 'avatar', style: 'background:var(--soft);color:#6b4d00' }, (v.name || '?')[0].toUpperCase()),
+        h('div', { class: 'grow' }, h('b', null, v.name), h('div', { class: 'mute' }, [(v.services || []).join(', '), v.contact_name].filter(Boolean).join(' · '))),
+        v.phone && h('a', { class: 'hbtn', style: 'background:var(--leafd);border-color:var(--leafd);width:42px;height:42px', href: telUrl(v.phone), 'aria-label': t('Call'), html: ICON.phone }))) : [h('div', { class: 'mute' }, t('No vendors yet.'))])),
+    meals.length ? h('div', { class: 'card' }, step(4, 'Food'), ...meals.map((m) => h('div', { class: 'kv' }, h('span', null, m.meal), h('b', null, [fmtTime(m.meal_time), m.guests ? m.guests + ' ' + t('guests') : ''].filter(Boolean).join(' · '))))) : null,
     list3('To-do', tasks.map((x) => [x.title, x.done])), list3('Materials', mats.map((x) => [x.name, x.done])), list3('Shopping', shop.map((x) => [x.name, x.bought])),
     h('div', { class: 'sec' }, t('Photos')),
     h('div', { class: 'photos' }, ...photos.map((p) => h('div', { class: 'ph' }, h('img', { src: urls[p.path], loading: 'lazy' }),
@@ -80,5 +101,5 @@ async function detail(id, refresh) {
       try { for (const f of await pickImages()) { const path = await uploadFile(f, 'events/' + id); await must(sb.from('event_photos').insert({ wedding_id: wid(), event_id: id, path })); } refresh(); } catch (er) { fail(er); }
     } }, '📷 ' + t('Add photos')));
 }
-const list3 = (title, rows) => rows.length ? h('div', { class: 'card' }, h('div', { class: 'sec', style: 'margin-top:0' }, t(title)),
+const list3 = (title, rows) => rows.length ? h('div', { class: 'card' }, h('div', { class: 'sec', style: 'margin:0 0 4px;font-size:20px' }, t(title)),
   ...rows.map(([n, d]) => h('div', { class: 'kv' }, h('span', { class: d ? 'done' : '' }, n), h('span', null, d ? '✓' : '')))) : null;

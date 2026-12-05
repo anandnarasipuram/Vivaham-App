@@ -50,12 +50,15 @@ export async function render(_p, refresh) {
     return waUrl(g.phone, `Namaste ${g.name} 🙏\nYou are warmly invited to ${S.wedding.name}${S.wedding.wedding_date ? ' on ' + fmtDate(S.wedding.wedding_date) : ''}.\n${evs.join('\n')}`);
   };
   const chip = (l, on, fn) => h('button', { class: 'chip' + (on ? ' on' : ''), onclick: fn }, l);
-  page({ title: t('Guests'), back: '#/home', fab: canEdit() && { label: t('Add guest'), onclick: () => form(null) } },
-    h('div', { class: 'row', style: 'margin-bottom:12px' }, ...[['Coming', 'coming'], ['Pending', 'pending'], ['Not coming', 'not_coming']].map(([l, k]) => h('div', { class: 'card grow', style: 'margin:0;text-align:center' }, h('div', { class: 'serif', style: 'font-size:24px' }, total(k)), h('span', { class: 'badge b-' + k }, t(l))))),
+  const invited = guests.reduce((a, g) => a + g.people, 0);
+  const stat = (cls, n, l) => h('div', { class: cls }, h('b', null, n), h('span', null, t(l)));
+  page({ title: t('Guests & RSVPs'), sub: t('Who is coming to each event'), back: '#/home', fab: canEdit() && { label: t('Add a guest'), onclick: () => form(null) },
+    float: h('div', { class: 'card big-card', style: 'margin:0' }, h('div', { class: 'eyebrow', style: 'margin:0 0 8px' }, t('RSVP summary')),
+      h('div', { class: 'stats4' }, stat('', invited, 'Invited'), stat('s1', total('coming'), 'Coming'), stat('s2', total('pending'), 'Pending'), stat('s3', total('not_coming'), 'Not coming'))) },
     h('input', { class: 'inp', placeholder: '🔍 ' + t('Search'), value: q, style: 'margin-bottom:10px', oninput: (e) => { q = e.target.value; clearTimeout(window.__gq); window.__gq = setTimeout(refresh, 300); } }),
     h('div', { class: 'chips', style: 'margin-bottom:12px' }, chip(t('All'), !side, () => { side = ''; refresh(); }), chip(t('Bride side'), side === 'bride', () => { side = 'bride'; refresh(); }), chip(t('Groom side'), side === 'groom', () => { side = 'groom'; refresh(); })),
     shown.length ? shown.map((g) => h('div', { class: 'card' },
-      h('div', { class: 'row between', onclick: () => canEdit() && form(g) }, h('b', null, g.name), h('span', { class: 'mute' }, `${g.people} · ${g.side === 'bride' ? t('Bride side') : t('Groom side')}`)),
+      h('div', { class: 'row', onclick: () => canEdit() && form(g) }, h('span', { class: 'avatar', style: 'background:var(--maroon)' }, (g.name || '?')[0].toUpperCase()), h('div', { class: 'grow' }, h('b', { class: 'serif', style: 'font-size:19px' }, g.name), h('div', { class: 'mute' }, `${g.side === 'bride' ? t('Bride side') : t('Groom side')} · ${g.people} ${g.people === 1 ? t('person') : t('people')}`))),
       h('div', { class: 'chips', style: 'margin:8px 0' }, ...rs(g).map((x) => h('button', { class: 'badge b-' + x.rsvp, style: 'border:0', disabled: !canEdit(), onclick: async () => { try { await must(sb.from('guest_events').update({ rsvp: NEXT[x.rsvp] }).eq('guest_id', g.id).eq('event_id', x.event_id)); refresh(); } catch (e) { console.error(e); } } }, `${S.events.find((e) => e.id === x.event_id)?.type}: ${t(LBL[x.rsvp])}`))),
       g.phone ? h('div', { class: 'row' }, h('a', { class: 'act', href: telUrl(g.phone) }, '📞 ' + t('Call')), h('a', { class: 'act', href: invite(g), target: '_blank', rel: 'noopener' }, '💬 ' + t('Invite on WhatsApp'))) : null)) : h('div', { class: 'empty' }, t('No guests yet.')));
 }

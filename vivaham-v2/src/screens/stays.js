@@ -3,6 +3,7 @@ import { S, canEdit, wid } from '../lib/store.js';
 import { h, openForm, priceField } from '../lib/ui.js';
 import { t } from '../lib/i18n.js';
 import { page } from '../main.js';
+import { MISC_ART } from '../lib/art.js';
 import { fmtShort, mapsUrl } from '../lib/format.js';
 import { priceMap, priceValues, applyPrice, priceTag, nul } from '../lib/api.js';
 
@@ -40,10 +41,14 @@ export async function render(_p, refresh) {
       onDelete: st && (async () => { await must(sb.from('stays').delete().eq('id', st.id)); refresh(); }),
     });
   };
-  page({ title: t('Stays'), back: '#/home', fab: canEdit() && { label: t('Add stay'), onclick: () => form(null) } },
+  const nights = (s) => (s.check_in && s.check_out ? Math.max(0, Math.round((new Date(s.check_out) - new Date(s.check_in)) / 864e5)) : 0);
+  const guestSet = new Set(sg.map((x) => x.name));
+  const stat = (cls, n, l) => h('div', { class: cls }, h('b', null, n), h('span', null, t(l)));
+  page({ title: t('Stays'), sub: t('Where the family is staying'), back: '#/home', fab: canEdit() && { label: t('Add stay'), onclick: () => form(null) },
+    float: h('div', { class: 'card big-card', style: 'margin:0' }, h('div', { class: 'stats4' }, stat('s1', stays.reduce((a, s) => a + (s.rooms || 0), 0), 'rooms'), stat('s2', stays.length, 'places'), stat('s3', stays.reduce((a, s) => a + nights(s), 0), 'nights'), stat('', guestSet.size, 'guests'))) },
     stays.length ? stays.map((s) => { const m = mapsUrl(s.maps_link || s.address); return h('div', { class: 'card' },
-      h('div', { class: 'row between', onclick: () => canEdit() && form(s) }, h('b', { class: 'serif', style: 'font-size:19px' }, s.name), h('span', { class: 'mute' }, `${s.rooms} ${t('rooms')}`)),
-      h('div', { class: 'mute' }, [s.check_in && fmtShort(s.check_in) + ' → ' + fmtShort(s.check_out), s.address].filter(Boolean).join(' · ')),
-      names(s.id).length ? h('div', { class: 'small', style: 'margin-top:6px' }, '👥 ' + names(s.id).join(', ')) : null,
+      h('div', { class: 'row', onclick: () => canEdit() && form(s) }, h('span', { class: 'pic tint0', style: 'width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none', html: MISC_ART.house }), h('div', { class: 'grow' }, h('b', { class: 'serif', style: 'font-size:20px' }, s.name), h('div', { class: 'mute' }, s.address || '')), nights(s) ? h('span', { class: 'pill rose' }, `${nights(s)} ${t('nights')}`) : null),
+      h('div', { class: 'row', style: 'background:var(--sand);border-radius:14px;padding:10px 12px;margin:10px 0' }, h('div', { class: 'grow' }, h('div', { class: 'mute' }, t('Check-in')), h('b', null, s.check_in ? fmtShort(s.check_in) : '—')), h('div', { class: 'grow' }, h('div', { class: 'mute' }, t('Check-out')), h('b', null, s.check_out ? fmtShort(s.check_out) : '—')), h('div', null, h('div', { class: 'mute' }, t('Rooms')), h('b', null, s.rooms))),
+            names(s.id).length ? h('div', { class: 'small', style: 'margin-top:6px' }, '👥 ' + names(s.id).join(', ')) : null,
       h('div', { class: 'row between', style: 'margin-top:8px' }, priceTag(prices[s.id]), m && h('a', { class: 'act', href: m, target: '_blank', rel: 'noopener' }, '📍 ' + t('Open map')))); }) : h('div', { class: 'empty' }, t('No stays yet.')));
 }

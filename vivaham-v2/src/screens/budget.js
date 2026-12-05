@@ -3,14 +3,16 @@ import { S, wid, canEdit } from '../lib/store.js';
 import { h, openForm, fail, toast, confirmBox, clear } from '../lib/ui.js';
 import { t } from '../lib/i18n.js';
 import { page } from '../main.js';
-import { money, fmtDate, todayStr } from '../lib/format.js';
+import { money, fmtDate, fmtShort, todayStr } from '../lib/format.js';
+import { ICON } from '../lib/art.js';
 import { eventOpts, memberOpts, nul, uploadFile, signed, removeFiles, pickImages } from '../lib/api.js';
 
 const CATS = ['Shopping', 'Stays', 'Food', 'Transport', 'Vendors', 'Other'];
 const METHODS = [{ v: 'cash', l: 'Cash' }, { v: 'upi', l: 'UPI' }, { v: 'card', l: 'Card' }, { v: 'bank', l: 'Bank transfer' }];
-let tab = 'pay';
+let tab = 'pay', evF = '', whoF = '';
+const iconFor = (c) => ({ Shopping: ICON.bag, Vendors: ICON.store }[c] || ICON.store);
 
-export async function render(_p, refresh) {
+export async function render({ id }, refresh) {
   if (!canEdit()) { location.hash = '#/home'; return; }
   const [sum, pays, books] = await Promise.all([
     must(sb.rpc('budget_summary', { p_wedding: wid() })),
@@ -55,26 +57,86 @@ export async function render(_p, refresh) {
     });
   };
 
-  const stat = (l, n, c) => h('div', { class: 'card grow', style: 'margin:0;text-align:center' }, h('div', { class: 'mute' }, t(l)), h('div', { class: 'serif', style: 'font-size:21px;' + (c ? 'color:' + c : '') }, money(n)));
+  if (id) return detail(id, pays, books, payForm);
+
+  const name = (mid) => S.members.find((m) => m.id === mid)?.name || '';
   const used = sum.total_budget ? Math.min(100, ((sum.paid + sum.still_to_pay) / sum.total_budget) * 100) : 0;
+  const paidPct = sum.total_budget ? Math.min(100, (sum.paid / sum.total_budget) * 100) : 0;
+  const floatCard = h('div', { class: 'card big-card', style: 'margin:0' },
+    h('div', { class: 'eyebrow', style: 'margin:0 0 4px' }, t('Paid so far')),
+    h('div', { class: 'hero-amt' }, money(sum.paid)),
+    h('div', { class: 'row', style: 'margin-top:6px' }, h('span', { class: 'grow' }, `${t('of')} ${money(sum.total_budget)} ${t('budget')}`),
+      h('button', { class: 'hbtn', style: 'background:var(--sand);border-color:var(--sand);color:var(--maroon);width:38px;height:38px', 'aria-label': t('Total budget'), onclick: editTotal, html: ICON.edit })),
+    h('div', { class: 'stackbar' }, h('i', { style: `width:${paidPct}%;background:var(--maroon)` }), h('i', { style: `width:${Math.max(0, used - paidPct)}%;background:var(--gold)` })),
+    h('div', { class: 'trio' }, h('div', { class: 't-paid' }, h('small', null, '● ' + t('Paid')), h('b', null, money(sum.paid))), h('div', { class: 't-due' }, h('small', null, '● ' + t('Still to pay')), h('b', null, money(sum.still_to_pay))),
+      h('div', { class: 't-free' }, h('small', null, t('Free to spend')), h('b', { class: sum.free_to_spend < 0 ? 'red' : '' }, money(sum.free_to_spend)))));
+
   const body = h('div');
   const draw = () => {
     clear(body);
-    if (tab === 'pay') body.append(...(pays.length ? pays.map((p) => h('div', { class: 'card tap row between', onclick: () => payForm(p) },
-      h('div', { class: 'grow' }, h('b', null, p.title), h('div', { class: 'mute' }, [fmtDate(p.paid_on), p.category, p.paid_by && S.members.find((m) => m.id === p.paid_by)?.name].filter(Boolean).join(' · '))), h('b', null, money(p.amount)))) : [h('div', { class: 'empty' }, t('No payments yet.'))]));
+    if (tab === 'pay') {
+      const shown = pays.filter((p) => (!evF || (evF === '_none' ? !p.event_id : p.event_id === evF)) && (!whoF || p.paid_by === whoF));
+      const total = shown.reduce((a, p) => a + Number(p.amount), 0);
+      body.append(
+        h('div', { class: 'eyebrow' }, t('Showing payments for')),
+        h('select', { class: 'inp', onchange: (e) => { evF = e.target.value; draw(); } }, h('option', { value: '' }, t('All events')), h('option', { value: '_none', selected: evF === '_none' }, t('Whole wedding')), ...S.events.map((e) => h('option', { value: e.id, selected: evF === e.id }, e.type))),
+        h('div', { class: 'eyebrow' }, t('Paid by')),
+        h('div', { class: 'chips' }, h('button', { class: 'chip' + (!whoF ? ' on' : ''), onclick: () => { whoF = ''; draw(); } }, t('Everyone')), ...S.members.map((m) => h('button', { class: 'chip' + (whoF === m.id ? ' on' : ''), onclick: () => { whoF = m.id; draw(); } }, m.name))),
+        h('div', { style: 'font-weight:800;margin:16px 2px 10px' }, `${shown.length} ${shown.length === 1 ? t('payment') : t('payments')} · ${money(total)}`));
+      if (!shown.length) { body.append(h('div', { class: 'empty' }, t('No payments yet.'))); return; }
+      const months = [...new Set(shown.map((p) => p.paid_on.slice(0, 7)))];
+      months.forEach((mo) => {
+        const rows = shown.filter((p) => p.paid_on.startsWith(mo));
+        body.append(h('div', { class: 'card' },
+          h('div', { class: 'month' }, h('h3', null, new Date(mo + '-01T00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })), h('b', null, money(rows.reduce((a, p) => a + Number(p.amount), 0)))),
+          ...rows.map((p) => h('div', { class: 'payrow', onclick: () => (location.hash = '#/budget/' + p.id) },
+            h('span', { class: 'dot', html: iconFor(p.category) }),
+            h('div', { class: 'grow' }, h('b', { class: 't' }, p.title), h('div', { class: 'mute' }, [fmtShort(p.paid_on), S.events.find((e) => e.id === p.event_id)?.type, name(p.paid_by), t({ cash: 'Cash', upi: 'UPI', card: 'Card', bank: 'Bank transfer' }[p.method])].filter(Boolean).join(' · ')),
+              p.origin === 'booking' ? h('span', { class: 'pill rose', style: 'margin-top:4px;display:inline-block' }, t('From') + ' ' + t(p.category)) : null),
+            h('span', { class: 'amt' }, money(p.amount)), h('span', { class: 'mute', html: ICON.chev })))));
+      });
+    }
     if (tab === 'due') body.append(...(due.length ? due.map((b) => h('div', { class: 'card row between' },
-      h('div', { class: 'grow' }, h('b', null, b.title), h('div', { class: 'mute' }, `${b.category} · ${t('Paid')} ${money(b.paid)} / ${money(b.total)}`)),
+      h('div', { class: 'grow' }, h('b', null, b.title), h('div', { class: 'mute' }, `${t(b.category)} · ${t('Paid')} ${money(b.paid)} / ${money(b.total)}`)),
       h('div', { style: 'text-align:right' }, h('b', { class: 'red' }, money(b.total - b.paid)), h('div', null, h('button', { class: 'btn sm gold', style: 'margin-top:6px', onclick: () => payForm(null, { title: b.title, category: b.category, amount: b.total - b.paid, event_id: b.event_id || '', source_type: b.key_type, source_id: b.key_id }) }, t('Pay')))))) : [h('div', { class: 'empty' }, t('Nothing left to pay 🎉'))]));
     if (tab === 'cat') body.append(...sum.by_category.map((c) => { const tot = c.paid + c.due; return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', null, t(c.category)), h('span', { class: 'mute' }, `${c.count} ${t('payments')}`)),
-      h('div', { class: 'bar', style: 'margin:8px 0' }, h('i', { style: `width:${tot ? (c.paid / tot) * 100 : 0}%` })),
+      h('div', { class: 'stackbar', style: 'margin:10px 0' }, h('i', { style: `width:${tot ? (c.paid / tot) * 100 : 0}%;background:var(--maroon)` }), h('i', { style: `width:${tot ? (c.due / tot) * 100 : 0}%;background:var(--gold)` })),
       h('div', { class: 'row between small' }, h('span', null, t('Paid') + ' ' + money(c.paid)), h('span', { class: 'red' }, t('Still to pay') + ' ' + money(c.due)))); }));
   };
-  page({ title: t('Budget'), back: '#/home', fab: { label: t('Add payment'), onclick: () => payForm(null) } },
-    h('div', { class: 'card', onclick: editTotal }, h('div', { class: 'row between' }, h('span', { class: 'mute' }, t('Total budget') + ' ✎'), h('b', { class: 'serif', style: 'font-size:24px' }, money(sum.total_budget))),
-      h('div', { class: 'bar', style: 'margin-top:8px' }, h('i', { style: `width:${used}%` })),
-      h('div', { class: 'small mute', style: 'margin-top:6px' }, `${t('Free to spend')}: `, h('b', { class: sum.free_to_spend < 0 ? 'red' : '' }, money(sum.free_to_spend)))),
-    h('div', { class: 'row', style: 'margin-bottom:14px' }, stat('Paid', sum.paid), stat('Still to pay', sum.still_to_pay, 'var(--maroon)')),
+  page({ title: t('Budget'), back: '#/home', sub: t('Every rupee paid, from every list'), float: floatCard, fab: { label: t('Add payment'), onclick: () => payForm(null) } },
     h('div', { class: 'tabs' }, ...[['pay', 'Payments'], ['due', 'Still to pay'], ['cat', 'By category']].map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: (e) => { tab = k; document.querySelectorAll('.tabs button').forEach((b) => b.classList.remove('on')); e.target.classList.add('on'); draw(); } }, t(l)))),
     body);
   draw();
+}
+
+// one payment, as in the design: what, how much, who paid, and where it came from
+async function detail(id, pays, books, payForm) {
+  const p = pays.find((x) => x.id === id);
+  if (!p) { location.hash = '#/budget'; return; }
+  const bk = p.source_id && books.find((b) => b.key_id === p.source_id);
+  const full = bk ? Number(bk.paid) >= Number(bk.total) : p.total_price == null || Number(p.amount) >= Number(p.total_price);
+  const who = S.members.find((m) => m.id === p.paid_by);
+  let people = [];
+  if (p.source_type === 'shopping' && p.source_id) {
+    const ip = await must(sb.from('item_people').select('member_id').eq('item_id', p.source_id));
+    people = ip.map((x) => S.members.find((m) => m.id === x.member_id)).filter(Boolean);
+  }
+  const receipt = p.receipt_path ? (await signed([p.receipt_path]))[p.receipt_path] : '';
+  const row = (k, v) => h('div', { class: 'kvl' }, h('span', { class: 'k' }, t(k)), v);
+  const ev = S.events.find((e) => e.id === p.event_id);
+  page({ title: t('Payment'), sub: `${t('Budget')} · ${t(p.category)}`, back: '#/budget', float: h('div', { class: 'card big-card', style: 'margin:0;text-align:center' },
+      h('div', { class: 'payrow', style: 'justify-content:center;padding:0 0 8px;cursor:default' }, h('span', { class: 'dot', style: 'width:56px;height:56px', html: iconFor(p.category) })),
+      h('h2', { style: 'font-size:22px' }, p.title), h('div', { class: 'hero-amt', style: 'margin:6px 0' }, money(p.amount)),
+      h('span', { class: 'pill ' + (full ? 'leaf' : '') }, full ? '✓ ' + t('Paid in full') : t('Advance paid'))) },
+    h('div', { class: 'card' }, row('Date paid', h('b', null, fmtDate(p.paid_on))),
+      row('Who paid', who ? h('b', { class: 'row', style: 'gap:8px' }, h('span', { class: 'avatar', style: 'width:26px;height:26px;font-size:12px;background:var(--gold)' }, who.name[0]), who.name) : h('b', null, '—')),
+      row('Paid with', h('b', null, t({ cash: 'Cash', upi: 'UPI', card: 'Card', bank: 'Bank transfer' }[p.method]))),
+      row('For which event', h('b', null, ev ? ev.type : t('Whole wedding'))), row('Category', h('span', { class: 'pill rose' }, t(p.category))),
+      p.note ? row('Note', h('b', null, p.note)) : null),
+    p.origin === 'booking' ? h('div', { class: 'card' }, h('div', { class: 'eyebrow', style: 'margin:0 0 4px' }, `${t('Comes from')} ${t(p.category)}`),
+      h('div', { class: 'row between' }, h('b', null, bk?.title || p.title), bk ? h('span', { class: 'pill ' + (full ? 'leaf' : '') }, full ? t('Paid') : t('Part paid')) : null),
+      people.length ? h('div', null, h('div', { class: 'mute', style: 'margin:10px 0 6px' }, t('For')), h('div', { class: 'chips' }, ...people.map((m) => h('span', { class: 'chip' }, m.name)))) : null,
+      h('div', { class: 'mute', style: 'background:var(--sand);border-radius:14px;padding:12px;margin-top:12px' }, t('This price was added in ' + p.category + '. To change or delete it, edit the item there — Budget updates by itself.'))) : null,
+    receipt ? h('a', { class: 'btn ghost', style: 'display:block;text-align:center;text-decoration:none;margin-bottom:12px', href: receipt, target: '_blank', rel: 'noopener' }, t('View receipt')) : null,
+    p.origin !== 'booking' ? h('button', { class: 'btn', onclick: () => payForm(p) }, t('Edit payment')) : null);
 }

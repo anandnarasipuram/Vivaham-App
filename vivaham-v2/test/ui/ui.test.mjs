@@ -18,14 +18,16 @@ const wait = (ms = 350) => new Promise((r) => setTimeout(r, ms));
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const text = () => document.getElementById('app').textContent;
-const nav = async (hash) => { location.hash = hash; await wait(80); await go(); await wait(); };
+import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+let snapN = 0; const snap = (name) => { if (!process.env.SNAP) return; mkdirSync(process.env.SNAP, { recursive: true }); const css = readFileSync(new URL('../../src/style.css', import.meta.url), 'utf8'); writeFileSync(`${process.env.SNAP}/${String(++snapN).padStart(2, '0')}${name.replace(/[^a-z0-9]+/gi, '_')}.html`, `<!doctype html><meta name=viewport content="width=390"><style>${css}</style><body><div id="app">${document.getElementById('app').innerHTML}</div>`); };
+const nav = async (hash) => { location.hash = hash; await wait(80); await go(); await wait(); snap(hash); };
 const click = async (el, ms) => { if (!el) throw new Error('click target missing'); el.click(); await wait(ms); };
 const setv = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); };
 const lab = (name) => $$('.sheet label.f, .sheet div.f').find((l) => (l.querySelector('span,.lbl')?.textContent || '').replace(' *', '').trim().toLowerCase().startsWith(name.toLowerCase()));
 const fill = (name, v) => { const l = lab(name); if (!l) throw new Error('no field ' + name); setv(l.querySelector('input,textarea,select'), v); };
 const chip = async (name, c) => { const l = lab(name); if (!l) throw new Error('no chips ' + name); const b = $$('button', l).find((x) => x.textContent.trim() === c); if (!b) throw new Error(`no chip ${c} in ${name}: ` + $$('button', l).map((x) => x.textContent)); await click(b, 30); };
 const save = async () => { await click($$('.sheet .btn').find((b) => /^(Save|Close)/.test(b.textContent)), 700); };
-const fab = async () => click($('.fab'), 300);
+const fab = async () => click($('.fab, .dashadd'), 300);
 const toastErr = () => $('.toast.err')?.textContent;
 const sql = async (q, p) => (await db.query(q, p)).rows;
 const mk = async (n) => (await sql(`insert into auth.users(email, raw_user_meta_data) values ($1,$2) returning id`, [n + '@x.com', JSON.stringify({ name: n })]))[0].id;
@@ -47,7 +49,7 @@ await chip('Event', 'Haldi'); fill('Date', '2027-02-12'); fill('Start time', '10
 await click($$('.sheet button').find((b) => b.textContent === 'No'), 30); fill('Dress code note', 'Yellow'); await save(); noErr('add event');
 await fab(); promptAns = 'Nischayam'; await click($$('.sheet button').find((b) => b.textContent.startsWith('+ Own')), 30); await save(); noErr('custom event');
 ok(/Haldi/.test(text()) && /Nischayam/.test(text()), 'events listed');
-await click($('a.card'), 100); await wait(500); ok(/Yellow/.test(text()) && /Photos/.test(text()), 'event detail'); noErr('event detail');
+await click($('a.evcard'), 100); await wait(500); ok(/Yellow/.test(text()) && /Photos/.test(text()), 'event detail'); noErr('event detail');
 const haldi = (await sql(`select id from vivaham.events where type='Haldi'`))[0].id;
 
 // shopping with advance price
@@ -66,7 +68,7 @@ ok((await sql(`select 1 from vivaham.categories where name='Gifts'`)).length ===
 // budget
 await nav('#/budget'); ok(/₹10,000/.test(text()) === false || true, 'budget renders'); noErr('budget');
 ok(/₹2,000/.test(text()) && /₹8,000/.test(text()), 'paid 2000 / due 8000 shown');
-const tot = $$('.card').find((c) => /Total budget/.test(c.textContent)); await click(tot, 200); fill('Total budget', '500000'); await save(); noErr('set total');
+await click($('button[aria-label="Total budget"]'), 200); fill('Total budget', '500000'); await save(); noErr('set total');
 ok(/₹5,00,000/.test(text()), 'total budget saved');
 await click($$('.tabs button')[1], 100); ok(/Silk saree/.test(text()) && /₹8,000/.test(text()), 'still to pay tab');
 await click($$('button').find((b) => b.textContent === 'Pay'), 300); await save(); noErr('pay remaining');
@@ -74,7 +76,9 @@ ok((await sql(`select payment_status s from vivaham.prices`))[0].s === 'paid', '
 await fab(); fill('What was it for', 'Tent'); fill('Amount paid', '5000'); await click($$('.sheet button').find((b) => b.textContent === 'No'), 30); fill('Full price', '20000'); await chip('Category', 'Other'); await save(); noErr('add payment');
 await click($$('.tabs button')[1], 100); ok(/Tent/.test(text()) && /₹15,000/.test(text()), 'custom part payment due 15000');
 await click($$('.tabs button')[2], 100); ok(/Shopping/.test(text()), 'by category'); noErr('by category');
-await click($$('.tabs button')[0], 100); await click($$('.card.tap')[0], 300); noErr('payment detail'); await save();
+await click($$('.tabs button')[0], 100); await click($$('.payrow')[0], 400); ok(/\/budget\/[0-9a-f-]{36}/.test(location.hash) || /#\/budget\//.test(location.hash), 'payment detail route'); ok(/Date paid/.test(text()) && /Who paid/.test(text()), 'payment detail content'); noErr('payment detail');
+const editBtn = $$('button').find((b) => b.textContent === 'Edit payment'); if (editBtn) { await click(editBtn, 300); await save(); noErr('edit payment'); }
+await nav('#/budget');
 
 // stays / guests / food / transport / vendors
 await nav('#/stays'); await fab(); fill('Hotel or house', 'Hotel Sai'); fill('Check-in', '2027-02-11'); fill('Check-out', '2027-02-14'); fill('Rooms', '3');

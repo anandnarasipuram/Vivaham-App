@@ -6,29 +6,46 @@ import { t, setLang, getLang } from './lib/i18n.js';
 import { loadWeddings, loadContext } from './lib/api.js';
 import * as auth from './screens/auth.js';
 import { initNative, isNative } from './lib/platform.js';
+import { ICON, NAV_ICON, MISC_ART } from './lib/art.js';
 
 const app = document.getElementById('app');
 const routes = {};
 export const register = (name, mod) => (routes[name] = mod);
 
-const NAV = [['home', '🏠', 'Home'], ['profile', '👤', 'Profile'], ['materials', '🧺', 'Materials'], ['tasks', '✅', 'To-do']];
+const NAV = [['home', 'home', 'Home'], ['profile', 'profile', 'Profile'], ['materials', 'materials', 'Materials'], ['tasks', 'tasks', 'To-do']];
 
-// page shell: header + content + bottom nav
-export function page({ title, sub, back, right, nav = true, fab }, ...content) {
+// page shell: curved header + content + floating bottom nav.
+// float: a node that overlaps the header (summary card); medal: round picture above the title; hero: taller header (home)
+export function page({ title, sub, back, right, nav = true, fab, float, medal, hero, extra }, ...content) {
   clear(app);
-  const hdr = h('div', { class: 'hdr' }, h('div', { class: 'in' },
-    back && h('button', { class: 'back', onclick: () => (location.hash = back) }, '←'),
-    h('div', { class: 'grow' }, h('h1', null, title), sub && h('div', { class: 'sub' }, sub)),
-    right));
-  app.append(hdr, h('main', null, ...content));
-  if (fab) app.append(h('button', { class: 'fab', onclick: fab.onclick }, '+ ' + fab.label));
+  const hdr = h('div', { class: 'hdr' + (float || hero ? ' float' : '') + (hero ? ' hero' : '') },
+    h('div', { class: 'in' },
+      back && h('button', { class: 'back l', 'aria-label': 'Back', onclick: () => (location.hash = back), html: ICON.back }),
+      h('div', { class: 'mid' }, medal, h('h1', null, title), sub && h('div', { class: 'sub' }, sub)),
+      right && h('div', { class: 'r' }, right)),
+    extra);
+  const main = h('main', { class: float ? 'float' : '' }, float && h('div', { class: 'floatcard' }, float), ...content);
+  app.append(hdr, main);
+  if (fab) app.append(h('button', { class: 'fab', onclick: fab.onclick }, h('span', { html: ICON.plus }), fab.label));
   if (nav) {
     const cur = parseHash().name;
-    app.append(h('nav', { class: 'nav' }, ...NAV.map(([k, i, l]) => h('a', { href: '#/' + k, class: cur === k ? 'on' : '' }, h('span', { class: 'i' }, i), t(l)))));
+    app.append(h('nav', { class: 'nav' }, ...NAV.map(([k, i, l]) => h('a', { href: '#/' + k, class: cur === k ? 'on' : '' }, h('span', { html: NAV_ICON[i] }), t(l)))));
   }
   window.scrollTo(0, 0);
 }
+// auth-style page: dotted header with a round logo, then a white card
 export function plain(...content) { clear(app); app.append(h('div', { class: 'auth' }, ...content)); }
+export function authPage({ title, sub, icon, back, card, body }) {
+  clear(app);
+  app.append(h('div', { class: 'auth' },
+    h('div', { class: 'hdr float' },
+      h('div', { class: 'in', style: 'align-items:flex-start' },
+        back && h('button', { class: 'back l', onclick: () => (location.hash = back), html: ICON.back }),
+        h('div', { class: 'mid' }, h('div', { class: 'medal', html: icon || MISC_ART.couple }), h('h1', null, title), sub && h('div', { class: 'sub' }, sub)))),
+    card && h('div', { class: 'authcard' }, ...[].concat(card)),
+    body && h('div', { class: 'authbody' }, ...[].concat(body))));
+  window.scrollTo(0, 0);
+}
 
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');

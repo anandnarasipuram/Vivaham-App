@@ -2,8 +2,9 @@ import { sb, must } from '../lib/supabase.js';
 import { S } from '../lib/store.js';
 import { h, toast, fail } from '../lib/ui.js';
 import { t, setLang, getLang } from '../lib/i18n.js';
-import { plain, go, afterAuthRedirect, reloadAll, endRecovery } from '../main.js';
+import { authPage, go, afterAuthRedirect, reloadAll, endRecovery } from '../main.js';
 import { appOrigin, privacyUrl, openExternal } from '../lib/platform.js';
+import { ICON, MISC_ART } from '../lib/art.js';
 
 const langBar = () => h('div', { class: 'row', style: 'justify-content:flex-end;margin-bottom:10px' },
   ...[['en', 'English'], ['te', 'తెలుగు']].map(([l, n]) => h('button', { class: 'chip' + (getLang() === l ? ' on' : ''), onclick: () => { setLang(l); go(); } }, n)));
@@ -29,10 +30,12 @@ export const screens = {
       field('Email', { name: 'email', type: 'email', autocomplete: 'email', required: true }),
       field('Password', { name: 'password', type: 'password', autocomplete: 'current-password', required: true }),
       h('button', { class: 'btn', type: 'submit' }, t('Log in')));
-    plain(langBar(), h('h1', null, 'Vivaham'), h('p', { class: 'mute' }, t('Plan the whole wedding together.')), f,
-      h('div', { class: 'row between', style: 'margin-top:12px' }, link(t('Forgot password?'), '#/forgot'), link(t('Create account'), '#/signup')),
-      link(t('I have an invite code'), '#/join'),
-      h('a', { class: 'link', style: 'display:block;margin-top:18px;text-align:center', href: privacyUrl(), target: '_blank', rel: 'noopener' }, t('Privacy policy')));
+    authPage({ title: 'Vivaham', sub: t('Plan every ceremony, together'),
+      card: [h('h2', null, t('Welcome back')), f, h('div', { style: 'text-align:right;margin-top:8px' }, link(t('Forgot password?'), '#/forgot'))],
+      body: [h('div', { class: 'row', style: 'justify-content:center;gap:4px' }, h('span', { class: 'mute' }, t('New here?')), link(t('Create account'), '#/signup')),
+        h('div', { style: 'text-align:center' }, link(t('I have an invite code'), '#/join')),
+        h('div', { style: 'margin-top:14px' }, langBar()),
+        h('a', { class: 'link', style: 'display:block;margin-top:6px;text-align:center', href: privacyUrl(), target: '_blank', rel: 'noopener' }, t('Privacy policy'))] });
   },
   signup() {
     const f = h('form', { onsubmit: async (e) => {
@@ -49,7 +52,7 @@ export const screens = {
       field('Email', { name: 'email', type: 'email', required: true, autocomplete: 'email' }),
       field('Password', { name: 'password', type: 'password', required: true, autocomplete: 'new-password', minLength: 6 }),
       h('button', { class: 'btn', type: 'submit' }, t('Sign up')));
-    plain(langBar(), h('h1', null, t('Create account')), f, link(t('I already have an account'), '#/login'));
+    authPage({ title: t('Create account'), sub: t('Plan the whole wedding together.'), back: '#/login', card: [f], body: [h('div', { style: 'text-align:center' }, link(t('I already have an account'), '#/login')), langBar()] });
   },
   forgot() {
     const f = h('form', { onsubmit: async (e) => {
@@ -60,7 +63,8 @@ export const screens = {
         toast('If that email has an account, a reset link is on its way.');
       } catch (er) { fail(er); }
     } }, field('Email', { name: 'email', type: 'email', required: true }), h('button', { class: 'btn', type: 'submit' }, t('Send reset link')));
-    plain(langBar(), h('h1', null, t('Forgot password?')), f, link(t('Back to log in'), '#/login'));
+    authPage({ title: t('Forgot password?'), sub: t("Enter the email you signed up with. We'll send a link to set a new password."), icon: ICON.lock, back: '#/login', card: [f],
+      body: [h('div', { style: 'text-align:center' }, h('span', { class: 'mute' }, t('Remembered it?') + ' '), link(t('Log in'), '#/login'))] });
   },
   reset() {
     const f = h('form', { onsubmit: async (e) => {
@@ -76,7 +80,7 @@ export const screens = {
       field('New password', { name: 'password', type: 'password', required: true, minLength: 6, autocomplete: 'new-password' }),
       field('Type it again', { name: 'again', type: 'password', required: true, autocomplete: 'new-password' }),
       h('button', { class: 'btn', type: 'submit' }, t('Save')));
-    plain(h('h1', null, t('New password')), f);
+    authPage({ title: t('Set a new password'), sub: t("Choose something you'll remember."), icon: ICON.key, card: [f] });
   },
   async join({ q }) {
     const code = (q.code || sessionStorage.getItem('joinCode') || '').toUpperCase();
@@ -96,16 +100,15 @@ export const screens = {
       else box.append(h('p', { class: 'mute' }, t('Log in or sign up first, then you will join automatically.')), h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => (location.hash = '#/signup') }, t('Sign up')), h('button', { class: 'btn ghost', onclick: () => (location.hash = '#/login') }, t('Log in'))));
     };
-    plain(h('h1', null, t('Join a wedding')), h('label', { class: 'f' }, h('span', null, t('Invite code')), inp),
-      h('button', { class: 'btn gold', style: 'margin-bottom:14px', onclick: look }, t('Check code')), box,
-      S.user && h('button', { class: 'link', onclick: () => { location.hash = '#/home'; } }, t('Back')));
+    authPage({ title: t('Join a wedding'), sub: t('Use the code someone shared with you'), back: S.user ? '#/home' : '#/login',
+      card: [h('label', { class: 'f' }, h('span', null, t('Invite code')), inp), h('button', { class: 'btn gold', style: 'margin-bottom:14px', onclick: look }, t('Check code')), box] });
     if (code) look();
   },
   onboard() {
     const name = h('input', { class: 'inp', placeholder: 'Akhil & Sree' });
     const date = h('input', { class: 'inp', type: 'date' });
-    plain(h('h1', null, t('Welcome') + (S.profile?.name ? ', ' + S.profile.name : '')), h('p', { class: 'mute' }, t('Start a new wedding, or join one with an invite code.')),
-      h('div', { class: 'card' }, h('h2', { style: 'font-size:20px;margin-bottom:12px' }, t('Create wedding')),
+    authPage({ title: t('Let’s set up your wedding'), sub: t('Two quick questions. You can change these later.'),
+      card: [
         h('label', { class: 'f' }, h('span', null, t('Whose wedding is this?')), name),
         h('label', { class: 'f' }, h('span', null, t('Wedding date')), date),
         h('button', { class: 'btn', onclick: async () => {
@@ -114,8 +117,8 @@ export const screens = {
             await must(sb.rpc('create_wedding', { p_name: name.value, p_date: date.value || null }));
             await reloadAll(); location.hash = '#/home'; go();
           } catch (e) { fail(e); }
-        } }, t('Create wedding'))),
-      h('button', { class: 'btn ghost', onclick: () => (location.hash = '#/join') }, t('I have an invite code')),
-      h('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.hash = '#/login'; go(); } }, t('Log out')));
+        } }, t('Create wedding'))],
+      body: [h('button', { class: 'btn ghost', onclick: () => (location.hash = '#/join') }, t('I have an invite code')),
+        h('div', { style: 'text-align:center' }, h('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.hash = '#/login'; go(); } }, t('Log out')))] });
   },
 };

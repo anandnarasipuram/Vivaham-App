@@ -34,7 +34,10 @@ export async function render(_p, refresh) {
     });
   };
   const groups = S.events.map((e) => [e, meals.filter((m) => m.event_id === e.id)]).filter(([, r]) => r.length);
-  page({ title: t('Food'), back: '#/home', fab: canEdit() && { label: t('Add meal'), onclick: () => { if (!S.events.length) { location.hash = '#/events'; return; } form(null); } } },
+  const totalPlates = meals.reduce((a, m) => a + plates(m.guests), 0);
+  page({ title: t('Food & menus'), sub: t('Meals planned for each event'), back: '#/home', float: h('div', { class: 'card big-card row', style: 'margin:0;background:var(--soft)' },
+      h('span', { class: 'avatar', style: 'width:64px;height:64px;background:#fff;color:var(--ink);font-family:Marcellus,serif;font-size:24px' }, totalPlates),
+      h('div', null, h('b', null, `${t('Plan food for')} ${totalPlates} ${t('plates')}`), h('div', { class: 'mute' }, `${meals.length} ${t('meals')} · ${t('guests')} + 10% ${t('extra')}`))), fab: canEdit() && { label: t('Add meal'), onclick: () => { if (!S.events.length) { location.hash = '#/events'; return; } form(null); } } },
     groups.length ? groups.map(([e, rows]) => [h('div', { class: 'sec' }, e.type), ...rows.map((m) => h('div', { class: 'card', onclick: () => canEdit() && form(m) },
       h('div', { class: 'row between' }, h('b', null, m.meal), h('span', { class: 'mute' }, fmtTime(m.meal_time))),
       m.dishes.length ? h('div', { class: 'small' }, m.dishes.join(' · ')) : null,
