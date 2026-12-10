@@ -89,6 +89,11 @@ await nav('#/guests'); await fab(); fill('Name', 'Ravi Uncle'); fill('Phone', '9
 await click($$('.sheet button').find((b) => b.textContent === 'Haldi'), 30); await save(); noErr('add guest');
 ok(/Ravi Uncle/.test(text()) && /Haldi: Pending/.test(text()), 'guest + rsvp'); await click($$('button.badge').find((b) => /Haldi/.test(b.textContent)), 400);
 ok((await sql(`select rsvp from vivaham.guest_events`))[0].rsvp === 'coming', 'rsvp cycle to coming'); ok($$('a').some((a) => /wa\.me\/919876543210/.test(a.href)), 'whatsapp invite link');
+const btn = (s) => $$('button').find((b) => b.textContent.startsWith(s));
+await click(btn('☑ Select guests')); await click(btn('Select all')); await click($('.fab'));
+await click($$('.sheet button').find((b) => b.textContent === 'Haldi'), 30); await click($$('.sheet button').find((b) => b.textContent === 'Nischayam'), 30); await save(); noErr('bulk assign');
+const ge = await sql(`select rsvp from vivaham.guest_events`);
+ok(ge.length === 2 && ge.filter((x) => x.rsvp === 'coming').length === 1, 'bulk assign adds only missing events and keeps replies'); ok(btn('☑ Select guests'), 'selection mode closed');
 await nav('#/food'); await fab(); await chip('Meal', 'Lunch'); fill('Time', '13:00'); fill('How many guests', '50');
 ok(/55/.test($('#plates').textContent), 'plates = guests x 1.1'); setv($$('.sheet input.inp').find((i) => /Pulihora/.test(i.placeholder)), 'Pulihora'); await click($$('.sheet button').find((b) => b.textContent === 'Add'), 30);
 setv($('.sheet .price input'), '15000'); await save(); noErr('add meal'); ok(/Pulihora/.test(text()) && /55/.test(text()), 'meal listed');

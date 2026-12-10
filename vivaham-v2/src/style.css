@@ -171,3 +171,6 @@ a.act{color:var(--maroon);font-weight:800;text-decoration:none;font-size:14px}
 .catgrid .c{border-radius:16px;padding:8px 2px;font-size:12px;font-weight:800}
 .catgrid .c small{display:block;color:var(--mute);font-weight:600}
 .catgrid svg.art{width:44px;height:37px;margin:0 auto 2px}
+.card.picked{outline:2.5px solid var(--maroon);background:var(--rose)}
+.card .badge:disabled{pointer-events:none}
+.hbtn.profbtn svg.art{width:22px;height:22px}

@@ -12,7 +12,7 @@ const app = document.getElementById('app');
 const routes = {};
 export const register = (name, mod) => (routes[name] = mod);
 
-const NAV = [['home', 'home', 'Home'], ['profile', 'profile', 'Profile'], ['materials', 'materials', 'Materials'], ['tasks', 'tasks', 'To-do']];
+const NAV = [['home', 'home', 'Home'], ['events', 'events', 'Events'], ['guests', 'guests', 'Guests'], ['materials', 'materials', 'Materials']];
 
 // page shell: curved header + content + floating bottom nav.
 // float: a node that overlaps the header (summary card); medal: round picture above the title; hero: taller header (home)

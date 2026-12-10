@@ -47,7 +47,7 @@ export async function render(_p, refresh) {
     } catch (e) { fail(e); }
   }, 'Delete my account');
 
-  page({ title: t('Profile') },
+  page({ title: t('Profile'), back: '#/home' },
     h('div', { class: 'card row between', onclick: editName }, h('div', null, h('div', { class: 'mute' }, t('Your name')), h('b', { style: 'font-size:18px' }, S.profile.name || '—')), badge(w.role)),
     h('div', { class: 'sec' }, t('Wedding')),
     h('div', { class: 'card row between', onclick: isAdmin() ? editWedding : null }, h('div', null, h('b', null, w.name), h('div', { class: 'mute' }, w.wedding_date ? fmtDate(w.wedding_date) : t('No date yet'))), isAdmin() ? h('span', null, '✎') : null),

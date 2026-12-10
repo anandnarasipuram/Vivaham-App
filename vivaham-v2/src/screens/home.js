@@ -3,10 +3,10 @@ import { h } from '../lib/ui.js';
 import { t } from '../lib/i18n.js';
 import { page, startRealtime } from '../main.js';
 import { daysUntil, fmtDate, todayStr } from '../lib/format.js';
-import { MODULE_ART, ev, tint } from '../lib/art.js';
+import { MODULE_ART, NAV_ICON, ev, tint } from '../lib/art.js';
 
-const TILES = ['events', 'shopping', 'budget', 'stays', 'guests', 'food', 'transport', 'vendors'];
-const LABEL = { events: 'Events', shopping: 'Shopping', budget: 'Budget', stays: 'Stays', guests: 'Guests', food: 'Food', transport: 'Transport', vendors: 'Vendor list' };
+const TILES = ['tasks', 'shopping', 'budget', 'stays', 'guests', 'food', 'transport', 'vendors'];
+const LABEL = { tasks: 'To-do', shopping: 'Shopping', budget: 'Budget', stays: 'Stays', guests: 'Guests', food: 'Food', transport: 'Transport', vendors: 'Vendor list' };
 
 export async function render() {
   startRealtime();
@@ -18,7 +18,8 @@ export async function render() {
     h('span', null,
       h('b', null, d == null ? t('Set the wedding date in Profile') : d > 0 ? t('days to go') + ' ' + t('to the big day') : d === 0 ? t('Today is the day! 🎉') : t('Congratulations! 🎉')),
       h('span', { class: 'd' }, w.wedding_date ? fmtDate(w.wedding_date) : '')));
-  page({ title: w.name, hero: true, extra: pill },
+  page({ title: w.name, hero: true, extra: pill,
+    right: h('a', { class: 'hbtn profbtn', href: '#/profile', 'aria-label': t('Profile'), html: NAV_ICON.profile }) },
     h('section', { class: 'plan' }, h('h2', null, t('Plan the wedding')),
       h('div', { class: 'tiles', role: 'list' }, ...tiles.map((k) => h('a', { class: 'tile', href: '#/' + k, role: 'listitem' }, h('span', { html: MODULE_ART[k] }), t(LABEL[k]))))),
     h('div', { class: 'secrow' }, h('h2', null, t('Your events')), h('a', { href: '#/events' }, t('See all'))),
